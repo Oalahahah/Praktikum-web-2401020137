@@ -4,38 +4,68 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Route;
 
-// READ: Menampilkan data mahasiswa dan program studi
-Route::get('/mahasiswa', function () {
+Route::get('/mahasiswa', function (Request $request) {
+    $kataKunci = trim((string) $request->query('q', ''));
+    $programStudiId = $request->query('program_studi_id', '');
+
     try {
         $pdo = DB::connection()->getPdo();
 
-        $stmtMahasiswa = $pdo->prepare(
-            'SELECT mahasiswa.*, program_studi.nama_prodi AS nama_program_studi
-             FROM mahasiswa
-             JOIN program_studi
-                ON mahasiswa.program_studi_id = program_studi.id
-             ORDER BY mahasiswa.nim'
-        );
-        $stmtMahasiswa->execute();
-        $mahasiswa = $stmtMahasiswa->fetchAll(PDO::FETCH_ASSOC);
+        $sql = 'SELECT m.id, m.nim, m.nama, m.email, m.usia,
+                       m.program_studi_id, p.nama_prodi
+                FROM mahasiswa AS m
+                JOIN program_studi AS p
+                    ON p.id = m.program_studi_id
+                WHERE 1 = 1';
 
-        $stmtProgram = $pdo->prepare(
-            'SELECT id, nama_prodi AS nama_program_studi
+        $parameter = [];
+
+        if ($kataKunci !== '') {
+            $sql .= ' AND (m.nim LIKE :kata_kunci_nim
+                        OR m.nama LIKE :kata_kunci_nama
+                        OR m.email LIKE :kata_kunci_email)';
+            $nilaiPencarian = '%' . $kataKunci . '%';
+            $parameter['kata_kunci_nim'] = $nilaiPencarian;
+            $parameter['kata_kunci_nama'] = $nilaiPencarian;
+            $parameter['kata_kunci_email'] = $nilaiPencarian;
+        }
+
+        if ($programStudiId !== '') {
+            $sql .= ' AND m.program_studi_id = :program_studi_id';
+            $parameter['program_studi_id'] = (int) $programStudiId;
+        }
+
+        $sql .= ' ORDER BY m.nim';
+
+        $ambilMahasiswa = $pdo->prepare($sql);
+        $ambilMahasiswa->execute($parameter);
+        $daftarMahasiswa = $ambilMahasiswa->fetchAll(\PDO::FETCH_ASSOC);
+
+        $ambilProdi = $pdo->prepare(
+            'SELECT id, nama_prodi
              FROM program_studi
              ORDER BY nama_prodi'
         );
-        $stmtProgram->execute();
-        $programStudi = $stmtProgram->fetchAll(PDO::FETCH_ASSOC);
+        $ambilProdi->execute();
+        $daftarProgramStudi = $ambilProdi->fetchAll(\PDO::FETCH_ASSOC);
 
-        return view('mahasiswa', compact('mahasiswa', 'programStudi'));
+        return view('mahasiswa', compact(
+            'daftarMahasiswa',
+            'daftarProgramStudi',
+            'kataKunci',
+            'programStudiId'
+        ));
 
-    } catch (PDOException $e) {
-        report($e);
-        abort(500, 'Terjadi kesalahan saat membaca data dari database.');
+    } catch (\Throwable $error) {
+        report($error);
+
+        return response(
+            'Data tidak dapat dibaca. Periksa koneksi dan query.',
+            500
+        );
     }
 })->name('mahasiswa.index');
 
-// CREATE: Menyimpan data mahasiswa baru
 Route::post('/mahasiswa', function (Request $request) {
     $data = $request->validate([
         'nim' => ['required', 'string', 'max:20'],
@@ -73,6 +103,7 @@ Route::post('/mahasiswa', function (Request $request) {
         );
     } catch (\Throwable $error) {
         report($error);
+
         return back()->withInput()->with(
             'gagal',
             'Data gagal disimpan. Periksa koneksi dan data.'
@@ -80,7 +111,6 @@ Route::post('/mahasiswa', function (Request $request) {
     }
 })->name('mahasiswa.store');
 
-// EDIT: Membuka data pada form edit
 Route::get('/mahasiswa/{id}/edit', function (int $id) {
     try {
         $pdo = DB::connection()->getPdo();
@@ -110,6 +140,7 @@ Route::get('/mahasiswa/{id}/edit', function (int $id) {
         ));
     } catch (\Throwable $error) {
         report($error);
+
         return redirect()->route('mahasiswa.index')->with(
             'gagal',
             'Data gagal dibuka untuk diubah.'
@@ -117,7 +148,6 @@ Route::get('/mahasiswa/{id}/edit', function (int $id) {
     }
 })->name('mahasiswa.edit');
 
-// UPDATE: Memvalidasi dan menjalankan Update
 Route::put('/mahasiswa/{id}', function (
     Request $request,
     int $id
@@ -171,6 +201,7 @@ Route::put('/mahasiswa/{id}', function (
         );
     } catch (\Throwable $error) {
         report($error);
+
         return back()->withInput()->with(
             'gagal',
             'Data gagal diperbarui. Periksa koneksi dan data.'
@@ -178,7 +209,6 @@ Route::put('/mahasiswa/{id}', function (
     }
 })->name('mahasiswa.update');
 
-// DELETE: Menjalankan Delete berdasarkan id
 Route::delete('/mahasiswa/{id}', function (int $id) {
     try {
         $pdo = DB::connection()->getPdo();
@@ -200,6 +230,7 @@ Route::delete('/mahasiswa/{id}', function (int $id) {
         );
     } catch (\Throwable $error) {
         report($error);
+
         return redirect()->route('mahasiswa.index')->with(
             'gagal',
             'Data gagal dihapus. Periksa relasi atau koneksi.'

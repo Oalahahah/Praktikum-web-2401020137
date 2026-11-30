@@ -1,8 +1,11 @@
 <?php
 
+use App\Http\Controllers\BukuController;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Route;
+
+Route::redirect('/', '/mahasiswa');
 
 Route::get('/mahasiswa', function (Request $request) {
     $kataKunci = trim((string) $request->query('q', ''));
@@ -24,7 +27,7 @@ Route::get('/mahasiswa', function (Request $request) {
             $sql .= ' AND (m.nim LIKE :kata_kunci_nim
                         OR m.nama LIKE :kata_kunci_nama
                         OR m.email LIKE :kata_kunci_email)';
-            $nilaiPencarian = '%' . $kataKunci . '%';
+            $nilaiPencarian = '%'.$kataKunci.'%';
             $parameter['kata_kunci_nim'] = $nilaiPencarian;
             $parameter['kata_kunci_nama'] = $nilaiPencarian;
             $parameter['kata_kunci_email'] = $nilaiPencarian;
@@ -39,7 +42,7 @@ Route::get('/mahasiswa', function (Request $request) {
 
         $ambilMahasiswa = $pdo->prepare($sql);
         $ambilMahasiswa->execute($parameter);
-        $daftarMahasiswa = $ambilMahasiswa->fetchAll(\PDO::FETCH_ASSOC);
+        $daftarMahasiswa = $ambilMahasiswa->fetchAll(PDO::FETCH_ASSOC);
 
         $ambilProdi = $pdo->prepare(
             'SELECT id, nama_prodi
@@ -47,7 +50,7 @@ Route::get('/mahasiswa', function (Request $request) {
              ORDER BY nama_prodi'
         );
         $ambilProdi->execute();
-        $daftarProgramStudi = $ambilProdi->fetchAll(\PDO::FETCH_ASSOC);
+        $daftarProgramStudi = $ambilProdi->fetchAll(PDO::FETCH_ASSOC);
 
         return view('mahasiswa', compact(
             'daftarMahasiswa',
@@ -56,7 +59,7 @@ Route::get('/mahasiswa', function (Request $request) {
             'programStudiId'
         ));
 
-    } catch (\Throwable $error) {
+    } catch (Throwable $error) {
         report($error);
 
         return response(
@@ -101,7 +104,7 @@ Route::post('/mahasiswa', function (Request $request) {
             'berhasil',
             'Data mahasiswa berhasil ditambahkan.'
         );
-    } catch (\Throwable $error) {
+    } catch (Throwable $error) {
         report($error);
 
         return back()->withInput()->with(
@@ -119,9 +122,9 @@ Route::get('/mahasiswa/{id}/edit', function (int $id) {
              FROM mahasiswa WHERE id = :id'
         );
         $ambilMahasiswa->execute(['id' => $id]);
-        $mahasiswa = $ambilMahasiswa->fetch(\PDO::FETCH_ASSOC);
+        $mahasiswa = $ambilMahasiswa->fetch(PDO::FETCH_ASSOC);
 
-        if (!$mahasiswa) {
+        if (! $mahasiswa) {
             return redirect()->route('mahasiswa.index')->with(
                 'gagal',
                 'Data mahasiswa tidak ditemukan.'
@@ -132,13 +135,13 @@ Route::get('/mahasiswa/{id}/edit', function (int $id) {
             'SELECT id, nama_prodi FROM program_studi ORDER BY nama_prodi'
         );
         $ambilProdi->execute();
-        $daftarProgramStudi = $ambilProdi->fetchAll(\PDO::FETCH_ASSOC);
+        $daftarProgramStudi = $ambilProdi->fetchAll(PDO::FETCH_ASSOC);
 
         return view('mahasiswa-edit', compact(
             'mahasiswa',
             'daftarProgramStudi'
         ));
-    } catch (\Throwable $error) {
+    } catch (Throwable $error) {
         report($error);
 
         return redirect()->route('mahasiswa.index')->with(
@@ -199,7 +202,7 @@ Route::put('/mahasiswa/{id}', function (
             'berhasil',
             'Data mahasiswa berhasil diperbarui.'
         );
-    } catch (\Throwable $error) {
+    } catch (Throwable $error) {
         report($error);
 
         return back()->withInput()->with(
@@ -228,7 +231,7 @@ Route::delete('/mahasiswa/{id}', function (int $id) {
             'berhasil',
             'Data mahasiswa berhasil dihapus.'
         );
-    } catch (\Throwable $error) {
+    } catch (Throwable $error) {
         report($error);
 
         return redirect()->route('mahasiswa.index')->with(
@@ -237,3 +240,7 @@ Route::delete('/mahasiswa/{id}', function (int $id) {
         );
     }
 })->name('mahasiswa.destroy');
+
+Route::get('/buku', [BukuController::class, 'index']);
+
+Route::get('/buku/{kode}', [BukuController::class, 'show']);
